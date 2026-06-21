@@ -1,17 +1,17 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
   line-height: 1.5;
   font-weight: 400;
 
-  color-scheme: light dark;
-  background-color: #0f172a;
-  color: rgba(255, 255, 255, 0.87);
+  background-color: #F8FAFC;
+  color: #0F172A;
 
-  font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -19,6 +19,43 @@
 
 body {
   margin: 0;
-  min-width: 320px;
+  background-color: #F8FAFC;
+  color: #0F172A;
   min-height: 100vh;
+}
+
+/* Custom design utility styles */
+.rounded-card {
+  border-radius: 20px;
+}
+
+.shadow-soft {
+  box-shadow: 0 4px 20px -2px rgba(148, 163, 184, 0.08), 0 2px 8px -1px rgba(148, 163, 184, 0.04);
+}
+
+.shadow-premium {
+  box-shadow: 0 10px 30px -5px rgba(37, 99, 235, 0.05), 0 4px 12px -2px rgba(148, 163, 184, 0.06);
+}
+
+.shadow-tv {
+  box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.3);
+}
+
+/* Custom Scrollbar for modern dashboard feel */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
 }

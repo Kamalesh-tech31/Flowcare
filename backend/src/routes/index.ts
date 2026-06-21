@@ -1,4 +1,8 @@
 import { Router } from 'express';
+import clinicRoutes from './clinic.routes';
+import doctorRoutes from './doctor.routes';
+import patientRoutes from './patient.routes';
+import queueRoutes from './queue.routes';
 
 const router = Router();
 
@@ -11,10 +15,9 @@ router.get('/health', (req, res) => {
   });
 });
 
-// Placeholders for actual business routing modules:
-// router.use('/clinics', clinicRouter);
-// router.use('/doctors', doctorRouter);
-// router.use('/queue', queueRouter);
-// router.use('/analytics', analyticsRouter);
+router.use('/clinics', clinicRoutes);
+router.use('/doctors', doctorRoutes);
+router.use('/patients', patientRoutes);
+router.use('/queue', queueRoutes);
 
 export default router;
