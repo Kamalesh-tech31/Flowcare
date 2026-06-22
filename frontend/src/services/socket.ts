@@ -5,7 +5,7 @@ let socket: Socket | null = null;
 
 export const socketService = {
   // Connect to the socket server
-  connectSocket: (clinicId?: string): Socket => {
+  connectSocket: (): Socket => {
     if (!socket) {
       console.log(`[Socket] Connecting to socket server at: ${env.SOCKET_URL}`);
       socket = io(env.SOCKET_URL, {
@@ -15,9 +15,6 @@ export const socketService = {
 
       socket.on('connect', () => {
         console.log(`[Socket] Connected to server, ID: ${socket?.id}`);
-        if (clinicId) {
-          socketService.joinClinic(clinicId);
-        }
       });
 
       socket.on('disconnect', (reason) => {
@@ -27,8 +24,6 @@ export const socketService = {
       socket.on('connect_error', (err) => {
         console.error('[Socket] Connection error:', err);
       });
-    } else if (clinicId) {
-      socketService.joinClinic(clinicId);
     }
     return socket;
   },
@@ -42,15 +37,9 @@ export const socketService = {
     }
   },
 
-  // Join a clinic channel
+  // Join a clinic channel (Temporarily disabled)
   joinClinic: (clinicId: string): void => {
-    if (socket && socket.connected) {
-      console.log(`[Socket] Joining clinic channel: clinic:${clinicId}`);
-      socket.emit('join_clinic', { clinicId });
-    } else {
-      console.warn('[Socket] Cannot join clinic: socket not connected. Connecting first...');
-      socketService.connectSocket(clinicId);
-    }
+    console.log(`[Socket] joinClinic called with clinicId: ${clinicId} (room joining is temporarily disabled)`);
   },
 
   // Subscribe to queue updates

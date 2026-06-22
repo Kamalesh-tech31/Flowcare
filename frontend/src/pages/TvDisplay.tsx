@@ -1,9 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useQueue } from '../context/QueueContext';
 import { socketService } from '../services/socket';
-import { Volume2, VolumeX, Maximize2, Minimize2, Tv } from 'lucide-react';
+import { Volume2, VolumeX, Maximize2, Minimize2, Tv, ArrowLeft } from 'lucide-react';
+import { PageTab } from '../types';
 
-export const TvDisplay: React.FC = () => {
+interface TvDisplayProps {
+  setActiveTab: (tab: PageTab) => void;
+}
+
+export const TvDisplay: React.FC<TvDisplayProps> = ({ setActiveTab }) => {
   const { activeQueue, clinics, selectedClinicId, setSelectedClinicId } = useQueue();
 
   const [isMuted, setIsMuted] = useState(() => 
@@ -15,6 +20,20 @@ export const TvDisplay: React.FC = () => {
   // Root container ref for fullscreen toggle
   const containerRef = useRef<HTMLDivElement>(null);
 
+  // Auto-bind to the first available clinic if none is selected
+  useEffect(() => {
+    if (!selectedClinicId && clinics.length > 0) {
+      setSelectedClinicId(clinics[0].id);
+    }
+  }, [selectedClinicId, clinics, setSelectedClinicId]);
+
+  // Ensure voices are loaded/cached in browser
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.speechSynthesis) {
+      window.speechSynthesis.getVoices();
+    }
+  }, []);
+
   // Extract now serving details
   const activeCall = activeQueue.find(q => q.status === 'called') || activeQueue.find(q => q.status === 'consulting');
   
@@ -22,7 +41,6 @@ export const TvDisplay: React.FC = () => {
   const hasLiveServing = !!activeCall;
   const nowServingToken = hasLiveServing ? `#${activeCall?.patients?.token_number}` : '#105';
   const nowServingName = hasLiveServing ? activeCall?.patients?.name : 'Amanda Ross';
-  const nowServingRoom = hasLiveServing ? ((activeCall as any)?.room_number || 'Room 101') : 'Room 101';
 
   // Get next 3 waiting patients sorted by position
   const upNextList = hasLiveServing
@@ -41,13 +59,39 @@ export const TvDisplay: React.FC = () => {
         { token: '#106', name: 'David Miller', priority: 'normal' }
       ];
 
+  // Helper to obtain preferred female voice
+  const getFemaleVoice = () => {
+    if (typeof window === 'undefined' || !window.speechSynthesis) return null;
+    const voices = window.speechSynthesis.getVoices();
+    if (!voices.length) return null;
+
+    // 1. Google UK English Female
+    const googleUkFemale = voices.find(v => v.name === 'Google UK English Female');
+    if (googleUkFemale) return googleUkFemale;
+
+    // 2. Microsoft Zira
+    const zira = voices.find(v => v.name.includes('Microsoft Zira') || v.name.toLowerCase().includes('zira'));
+    if (zira) return zira;
+
+    // 3. Any available female voice
+    const anyFemale = voices.find(v => v.name.toLowerCase().includes('female'));
+    if (anyFemale) return anyFemale;
+
+    // Fallback to English voice
+    const englishVoice = voices.find(v => v.lang.startsWith('en'));
+    if (englishVoice) return englishVoice;
+
+    // Fallback to default voice
+    return voices[0] || null;
+  };
+
   // Speech announcement function
-  const announceToken = (token: string, name: string, room: string) => {
+  const announceToken = (token: string) => {
     if (isMuted) return;
 
     // Convert e.g. #105 to 105 for clear speaking
     const formattedToken = token.replace('#', '').split('-').join(' ');
-    const phrase = `Now serving token ${formattedToken}, ${name}, in ${room}.`;
+    const phrase = `Attention please. Token ${formattedToken}. Please proceed to the reception counter.`;
     
     if (phrase === lastSpeechText) return;
     setLastSpeechText(phrase);
@@ -55,12 +99,13 @@ export const TvDisplay: React.FC = () => {
     window.speechSynthesis.cancel();
 
     const utterance = new SpeechSynthesisUtterance(phrase);
-    utterance.rate = 0.85; // Natural hospital announcement pace
+    utterance.rate = 0.85; // Natural pace
     utterance.pitch = 1.0;
     
-    const voices = window.speechSynthesis.getVoices();
-    const voice = voices.find(v => v.lang.startsWith('en')) || voices[0];
-    if (voice) utterance.voice = voice;
+    const voice = getFemaleVoice();
+    if (voice) {
+      utterance.voice = voice;
+    }
 
     window.speechSynthesis.speak(utterance);
   };
@@ -71,7 +116,7 @@ export const TvDisplay: React.FC = () => {
 
     const unsubscribeCall = socketService.subscribeToTokenCalled((payload) => {
       console.log('[TV Monitor] Socket event call next:', payload);
-      announceToken(`#${payload.tokenNumber}`, 'Patient', payload.roomNumber);
+      announceToken(`#${payload.tokenNumber}`);
     });
 
     return () => unsubscribeCall();
@@ -80,9 +125,9 @@ export const TvDisplay: React.FC = () => {
   // Dynamic state trigger on queue change
   useEffect(() => {
     if (activeCall && activeCall.patients) {
-      announceToken(`#${activeCall.patients.token_number}`, activeCall.patients.name, (activeCall as any).room_number || 'Room 101');
+      announceToken(`#${activeCall.patients.token_number}`);
     }
-  }, [nowServingToken, nowServingName, nowServingRoom]);
+  }, [nowServingToken]);
 
   const handleFullscreenToggle = () => {
     if (!containerRef.current) return;
@@ -113,7 +158,7 @@ export const TvDisplay: React.FC = () => {
   };
 
   const handleTestChime = () => {
-    announceToken('#105', 'Amanda Ross', 'Room 101');
+    announceToken('#105');
   };
 
   return (
@@ -121,40 +166,37 @@ export const TvDisplay: React.FC = () => {
       ref={containerRef}
       className="bg-[#0B0F19] min-h-screen text-white flex flex-col justify-between p-6 select-none font-sans text-left"
     >
-      {/* 1. Header (Screenshot 630) */}
+      {/* 1. Header */}
       <div className="flex flex-col sm:flex-row justify-between items-center gap-4 border-b border-white/5 pb-4 mb-4">
         <div className="flex items-center gap-3">
+          {/* Exit Button */}
+          <button
+            onClick={() => setActiveTab('home')}
+            className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-slate-300 hover:bg-white/10 hover:text-white transition mr-2"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Exit</span>
+          </button>
+
           <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-lg">
             <Tv className="w-5 h-5 animate-pulse" />
           </div>
           <div>
             <span className="text-[9px] text-blue-500 font-extrabold uppercase tracking-widest bg-blue-500/10 px-2 py-0.5 border border-blue-500/20 rounded">
-              SMART HOSPITAL WALL MONITOR
+              SMART QUEUE BROADCAST MONITOR
             </span>
-            <h1 className="text-xl font-black tracking-tight text-white mt-1">FlowCare Queue TV Broadcast</h1>
+            <h1 className="text-xl font-black tracking-tight text-white mt-1">Queue TV Broadcast</h1>
           </div>
         </div>
 
         {/* Action Controls */}
         <div className="flex items-center gap-3">
-          {/* Clinic select */}
-          <select
-            value={selectedClinicId || ''}
-            onChange={(e) => setSelectedClinicId(e.target.value || null)}
-            className="border border-white/10 rounded-xl px-4 py-2 bg-slate-900 text-xs font-bold text-white outline-none focus:border-blue-500"
-          >
-            <option value="">-- Choose Clinic Monitor --</option>
-            {clinics.map(c => (
-              <option key={c.id} value={c.id}>{c.name}</option>
-            ))}
-          </select>
-
           <button
             onClick={toggleMute}
             className={`px-4 py-2 rounded-xl border text-xs font-bold transition flex items-center gap-2 ${
               isMuted 
                 ? 'bg-red-500/10 border-red-500/30 text-red-400' 
-                : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
+                : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10 hover:text-white'
             }`}
           >
             {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
@@ -163,14 +205,14 @@ export const TvDisplay: React.FC = () => {
 
           <button
             onClick={handleTestChime}
-            className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold hover:bg-white/10 transition"
+            className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-slate-300 hover:bg-white/10 hover:text-white transition"
           >
             Test Call Audio
           </button>
 
           <button
             onClick={handleFullscreenToggle}
-            className="p-2 rounded-xl bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10 transition"
+            className="p-2 rounded-xl bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10 hover:text-white transition"
           >
             {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
           </button>
@@ -180,11 +222,11 @@ export const TvDisplay: React.FC = () => {
       {!selectedClinicId ? (
         <div className="flex-1 flex flex-col items-center justify-center text-center gap-4">
           <Tv className="w-16 h-16 text-slate-700 animate-pulse" />
-          <h2 className="text-xl font-bold text-slate-400">TV Monitor Offline</h2>
-          <p className="text-xs text-slate-500 max-w-sm">Select a clinic branch in the monitor dropdown above to bind this display channel.</p>
+          <h2 className="text-xl font-bold text-slate-400">Connecting to Queue Display...</h2>
+          <p className="text-xs text-slate-500 max-w-sm">Please wait while the system connects to the active queue server.</p>
         </div>
       ) : (
-        /* 2. Dual Panel Layout (Screenshot 630) */
+        /* 2. Dual Panel Layout */
         <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch my-4">
           
           {/* Left panel: giant NOW SERVING block */}
@@ -199,7 +241,7 @@ export const TvDisplay: React.FC = () => {
                   NOW SERVING
                 </span>
               </div>
-              <span className="text-xs text-slate-400 font-semibold">Please proceed immediately to the designated clinic consultation room shown below.</span>
+              <span className="text-xs text-slate-400 font-semibold">Please proceed to the reception counter.</span>
             </div>
 
             <div className="flex flex-col gap-4 z-10 animate-scale-up">
@@ -207,17 +249,10 @@ export const TvDisplay: React.FC = () => {
                 {nowServingToken}
               </span>
 
-              <div className="flex flex-col md:flex-row justify-between items-center border-t border-white/5 pt-6 mt-4 w-full px-6">
-                <div className="flex flex-col items-start gap-1 text-left">
+              <div className="flex flex-col items-center border-t border-white/5 pt-6 mt-4 w-full px-6">
+                <div className="flex flex-col items-center gap-1 text-center">
                   <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">PATIENT NAME</span>
                   <span className="text-2xl font-extrabold text-white">{nowServingName}</span>
-                </div>
-
-                <div className="flex flex-col items-start md:items-end gap-1 text-left md:text-right mt-4 md:mt-0">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">CLINIC CONSULTATION STATION</span>
-                  <div className="px-5 py-2.5 bg-slate-900 border border-white/10 rounded-xl font-mono text-xl font-extrabold text-green-500 shadow-sm">
-                    {nowServingRoom}
-                  </div>
                 </div>
               </div>
             </div>
@@ -227,8 +262,8 @@ export const TvDisplay: React.FC = () => {
           <div className="lg:col-span-4 bg-[#0F1626] border border-white/5 rounded-[28px] p-6 flex flex-col justify-between shadow-tv">
             <div className="flex flex-col gap-4">
               <div className="flex flex-col gap-1 border-b border-white/5 pb-3">
-                <span className="text-xs font-bold text-slate-300 uppercase tracking-wider">UP NEXT QUEUE (TRIAGE RANK)</span>
-                <span className="text-[10px] text-slate-500 font-semibold">Please prepare yourself near the appropriate hallway doorway.</span>
+                <span className="text-xs font-bold text-slate-300 uppercase tracking-wider">UP NEXT QUEUE</span>
+                <span className="text-[10px] text-slate-500 font-semibold">Please be ready when your token is called.</span>
               </div>
 
               {/* Stack next patients */}
@@ -286,7 +321,7 @@ export const TvDisplay: React.FC = () => {
 
       {/* Footer Branding */}
       <footer className="flex flex-col sm:flex-row justify-between items-center text-[9px] font-bold text-slate-500 uppercase tracking-widest pt-4 border-t border-white/5 gap-2">
-        <span>© 2026 FlowCare Hospital SaaS Systems. Encrypted under medical HIPAA criteria.</span>
+        <span>© 2026 FlowCare Queue Systems.</span>
         <span className="text-blue-500">Tip: Click "Test Call Audio" to test the automated speaker announcer!</span>
       </footer>
     </div>

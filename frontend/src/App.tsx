@@ -27,7 +27,7 @@ function App() {
       case 'tracker':
         return <PatientTracker />;
       case 'tv':
-        return <TvDisplay />;
+        return <TvDisplay setActiveTab={handleSetActiveTab} />;
       default:
         return <Home setActiveTab={handleSetActiveTab} />;
     }
