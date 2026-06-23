@@ -31,6 +31,9 @@ export const api = {
   getCurrentQueue: (clinicId: string) => 
     apiRequest<QueueEntry[]>(`/api/queue/current?clinic_id=${encodeURIComponent(clinicId)}`),
   
+  getPatientTracking: (token: string) =>
+    apiRequest<any>(`/api/queue/track/${encodeURIComponent(token)}`),
+  
   addPatient: (clinicId: string, name: string, priority: 'normal' | 'senior' | 'emergency') =>
     apiRequest<any>('/api/queue/add', {
       method: 'POST',

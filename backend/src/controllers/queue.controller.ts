@@ -122,3 +122,73 @@ export const completeConsultation = async (req: Request, res: Response, next: Ne
     next(error);
   }
 };
+
+export const getTracking = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { token } = req.params;
+    if (!token) {
+      res.status(400).json({ success: false, error: 'token parameter is required' });
+      return;
+    }
+    const data = await queueService.getPatientTracking(token);
+    if (!data) {
+      res.status(404).json({ success: false, error: 'Patient with this token number not found' });
+      return;
+    }
+    res.json({ success: true, data });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const undoCall = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const { clinicId } = req.body;
+
+    const result = await queueService.undoLastCall(clinicId);
+
+    if (!result) {
+      return res.status(404).json({
+        success: false,
+        message: 'No called patient found'
+      });
+    }
+
+    res.json({
+      success: true,
+      data: result
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const recallPatient = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const { clinicId } = req.body;
+
+    const result = await queueService.recallLastCall(clinicId);
+
+    if (!result) {
+      return res.status(404).json({
+        success: false,
+        message: 'No called patient found'
+      });
+    }
+
+    res.json({
+      success: true,
+      data: result
+    });
+  } catch (err) {
+    next(err);
+  }
+};

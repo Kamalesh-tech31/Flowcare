@@ -527,3 +527,117 @@ export const completeConsultation = async (queueEntryId: string) => {
     duration_seconds: durationSeconds
   };
 };
+
+export const getPatientTracking = async (tokenNumber: string) => {
+  const { data: patient, error } = await supabase
+    .from('patients')
+    .select('*, queue_entries(*)')
+    .eq('token_number', tokenNumber)
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!patient) return null;
+
+  const queueEntry = patient.queue_entries && patient.queue_entries.length > 0
+    ? [...patient.queue_entries].sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())[0]
+    : null;
+
+  const position = queueEntry?.position ?? 0;
+  const patientsAhead = queueEntry && position > 0 ? position - 1 : 0;
+  const estimatedWaitMinutes = queueEntry ? Math.ceil((queueEntry.estimated_wait_time ?? 0) / 60) : 0;
+  const expectedTurn = new Date(Date.now() + (queueEntry?.estimated_wait_time ?? 0) * 1000).toISOString();
+
+  let queueProgress = 20;
+  if (patientsAhead > 10) queueProgress = 20;
+  else if (patientsAhead > 5) queueProgress = 50;
+  else if (patientsAhead > 2) queueProgress = 80;
+  else queueProgress = 100;
+
+  return {
+    token: patient.token_number,
+    name: patient.name,
+    priority: patient.priority,
+    status: queueEntry?.status ?? null,
+    position,
+    patientsAhead,
+    estimatedWaitMinutes,
+    expectedTurn,
+    queueProgress
+  };
+};
+
+export const undoLastCall = async (clinicId: string) => {
+  const { data: lastCalled, error } = await supabase
+    .from('queue_entries')
+    .select('*')
+    .eq('clinic_id', clinicId)
+    .eq('status', 'called')
+    .order('called_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!lastCalled) return null;
+
+  const { error: updateError } = await supabase
+    .from('queue_entries')
+    .update({
+      status: 'waiting',
+      called_at: null,
+      doctor_id: null
+    })
+    .eq('id', lastCalled.id);
+
+  if (updateError) throw updateError;
+
+  // Clear TV display
+  await supabase
+    .from('display_state')
+    .update({
+      current_token_number: null,
+      current_doctor_name: null,
+      current_room_number: null
+    })
+    .eq('clinic_id', clinicId);
+
+  await recalculatePositions(clinicId);
+  await calculateWaitTimes(clinicId);
+
+  emitQueueUpdated(clinicId, { clinicId });
+
+  return {
+    status: 'undone',
+    queue_entry_id: lastCalled.id
+  };
+};
+
+export const recallLastCall = async (clinicId: string) => {
+  const { data: lastCalled, error } = await supabase
+    .from('queue_entries')
+    .select('*, patients(*)')
+    .eq('clinic_id', clinicId)
+    .eq('status', 'called')
+    .order('called_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!lastCalled) return null;
+
+  const { data: displayState } = await supabase
+    .from('display_state')
+    .select('*')
+    .eq('clinic_id', clinicId)
+    .maybeSingle();
+
+  emitTokenCalled(clinicId, {
+    tokenNumber: lastCalled.patients.token_number,
+    doctorName: displayState?.current_doctor_name ?? '',
+    roomNumber: displayState?.current_room_number ?? ''
+  });
+
+  return {
+    status: 'recalled',
+    token: lastCalled.patients.token_number
+  };
+};

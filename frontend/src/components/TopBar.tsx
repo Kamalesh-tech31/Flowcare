@@ -1,7 +1,7 @@
 import React from 'react';
 import { PageTab } from '../types';
 import { useQueue } from '../context/QueueContext';
-import { Activity, AlertCircle, Home, ClipboardList, Search, Tv } from 'lucide-react';
+import { Activity, AlertCircle, Home, ClipboardList, Tv } from 'lucide-react';
 
 interface TopBarProps {
   activeTab: PageTab;
@@ -14,7 +14,6 @@ export const TopBar: React.FC<TopBarProps> = ({ activeTab, setActiveTab }) => {
   const navItems = [
     { id: 'home' as PageTab, label: 'Home', icon: Home },
     { id: 'reception' as PageTab, label: 'Reception Desk', icon: ClipboardList },
-    { id: 'tracker' as PageTab, label: 'Patient Tracker', icon: Search },
     { id: 'tv' as PageTab, label: 'TV Display', icon: Tv },
   ];
 
@@ -57,11 +56,10 @@ export const TopBar: React.FC<TopBarProps> = ({ activeTab, setActiveTab }) => {
               <button
                 key={item.id}
                 onClick={() => setActiveTab(item.id)}
-                className={`flex items-center gap-1.5 px-4 py-2 text-xs lg:text-sm font-bold rounded-lg transition duration-200 whitespace-nowrap ${
-                  isActive
+                className={`flex items-center gap-1.5 px-4 py-2 text-xs lg:text-sm font-bold rounded-lg transition duration-200 whitespace-nowrap ${isActive
                     ? 'bg-white text-[#2563EB] shadow-sm'
                     : 'text-[#64748B] hover:text-[#0F172A]'
-                }`}
+                  }`}
               >
                 <Icon className="w-4 h-4" />
                 {item.label}

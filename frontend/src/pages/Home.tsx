@@ -43,11 +43,11 @@ export const Home: React.FC<HomeProps> = ({ setActiveTab }) => {
             </button>
             
             <button
-              onClick={() => setActiveTab('tracker')}
+              onClick={() => setActiveTab('tv')}
               className="flex items-center justify-center gap-2 px-6 py-3.5 bg-white hover:bg-slate-50 text-[#0F172A] border border-[#E2E8F0] font-bold text-sm rounded-xl shadow-sm transition duration-200"
             >
-              Track My Token
-              <span className="w-2 h-2 rounded-full bg-green-500 animate-ping"></span>
+              TV Display Board
+              <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span>
             </button>
           </div>
 
@@ -269,10 +269,10 @@ export const Home: React.FC<HomeProps> = ({ setActiveTab }) => {
               Open Reception Panel
             </button>
             <button
-              onClick={() => setActiveTab('tracker')}
+              onClick={() => setActiveTab('tv')}
               className="px-6 py-3.5 bg-white hover:bg-slate-50 text-[#0F172A] border border-[#E2E8F0] font-bold text-sm rounded-xl transition duration-200"
             >
-              Track My Token
+              Open TV Display
             </button>
           </div>
         </div>
