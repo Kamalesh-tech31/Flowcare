@@ -4,6 +4,7 @@ import {
 } from 'lucide-react';
 import { useParams } from 'react-router-dom';
 import { api } from '../services/api';
+import { socketService } from '../services/socket';
 
 // ==========================================
 // REUSABLE SUB-COMPONENTS
@@ -104,7 +105,7 @@ export const StatusBanner: React.FC<StatusBannerProps> = ({ patientsAhead }) => 
     if (ahead > 10) {
       return {
         title: "Relax",
-        description: "You may leave the clinic and return later.",
+        description: "You may leave the area and return later.",
         themeColor: "bg-blue-50/70 text-blue-900 border-blue-200/60",
         dotColor: "bg-blue-500",
         icon: <Coffee className="w-5 h-5 text-blue-600" />
@@ -122,7 +123,7 @@ export const StatusBanner: React.FC<StatusBannerProps> = ({ patientsAhead }) => 
     if (ahead > 2) {
       return {
         title: "Stay Nearby",
-        description: "Please remain inside clinic premises.",
+        description: "Please remain nearby so you are ready when called.",
         themeColor: "bg-amber-50/70 text-amber-900 border-amber-200/60",
         dotColor: "bg-amber-500",
         icon: <MapPin className="w-5 h-5 text-amber-600" />
@@ -130,7 +131,7 @@ export const StatusBanner: React.FC<StatusBannerProps> = ({ patientsAhead }) => 
     }
     return {
       title: "Your Turn Soon",
-      description: "Please stay near consultation room.",
+      description: "Please stay nearby and be ready for your token.",
       themeColor: "bg-rose-50/70 text-rose-900 border-rose-200/60",
       dotColor: "bg-rose-500",
       icon: <AlertCircle className="w-5 h-5 text-rose-600" />
@@ -171,10 +172,6 @@ export const QueueTimeline: React.FC<QueueTimelineProps> = ({ status = 'waiting'
         if (stepLabel === 'Checked In' || stepLabel === 'Waiting') return 'completed';
         if (stepLabel === 'Called') return 'active';
         return 'upcoming';
-      case 'consulting':
-        if (stepLabel === 'Checked In' || stepLabel === 'Waiting' || stepLabel === 'Called') return 'completed';
-        if (stepLabel === 'Consultation') return 'active';
-        return 'upcoming';
       case 'completed':
         return 'completed';
       default:
@@ -187,7 +184,6 @@ export const QueueTimeline: React.FC<QueueTimelineProps> = ({ status = 'waiting'
     { label: "Checked In", status: getStepStatus("Checked In", status) },
     { label: "Waiting", status: getStepStatus("Waiting", status) },
     { label: "Called", status: getStepStatus("Called", status) },
-    { label: "Consultation", status: getStepStatus("Consultation", status) },
     { label: "Completed", status: getStepStatus("Completed", status) }
   ];
 
@@ -309,7 +305,7 @@ export const InvalidQrScreen: React.FC = () => {
 // ==========================================
 const formatExpectedTurn = (isoString: string | null, status: string) => {
   if (!isoString) return 'N/A';
-  if (status === 'called' || status === 'consulting') return 'Now';
+  if (status === 'called') return 'Now';
   try {
     return new Date(isoString).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   } catch (e) {
@@ -355,12 +351,24 @@ export const PatientTracker: React.FC = () => {
 
     fetchTelemetry();
 
-    // Poll every 10 seconds for real-time telemetry updates
+    const unsubscribeQueue = socketService.subscribeToQueueUpdated(() => {
+      if (!isMounted) return;
+      fetchTelemetry();
+    });
+
+    const unsubscribeCall = socketService.subscribeToTokenCalled(() => {
+      if (!isMounted) return;
+      fetchTelemetry();
+    });
+
+    // Poll every 10 seconds for fallback updates
     const pollInterval = setInterval(fetchTelemetry, 10000);
 
     return () => {
       isMounted = false;
       clearInterval(pollInterval);
+      unsubscribeQueue();
+      unsubscribeCall();
     };
   }, [token]);
 

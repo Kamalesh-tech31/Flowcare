@@ -21,17 +21,14 @@ export const create = async (req: Request, res: Response, next: NextFunction) =>
 
 export const add = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { clinic_id, clinicId, name, priority } = req.body;
-    const resolvedClinicId = clinic_id || clinicId;
-    if (!resolvedClinicId) {
-      res.status(400).json({ success: false, error: 'clinic_id is required' });
-      return;
-    }
+    const { name, priority } = req.body;
+
     if (!name) {
       res.status(400).json({ success: false, error: 'name is required' });
       return;
     }
-    const data = await queueService.addPatientToQueue(resolvedClinicId, name, priority);
+
+    const data = await queueService.addPatientToQueue(name, priority);
     res.status(201).json({ success: true, data });
   } catch (error) {
     next(error);
@@ -40,13 +37,7 @@ export const add = async (req: Request, res: Response, next: NextFunction) => {
 
 export const getCurrent = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { clinic_id, clinicId } = req.query;
-    const resolvedClinicId = (clinic_id || clinicId) as string;
-    if (!resolvedClinicId) {
-      res.status(400).json({ success: false, error: 'clinic_id is required' });
-      return;
-    }
-    const data = await queueService.getCurrentQueue(resolvedClinicId);
+    const data = await queueService.getCurrentQueue();
     res.json({ success: true, data });
   } catch (error) {
     next(error);
@@ -55,68 +46,11 @@ export const getCurrent = async (req: Request, res: Response, next: NextFunction
 
 export const callNext = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { clinic_id, clinicId, doctor_id, doctorId, room_number, roomNumber } = req.body;
-    const resolvedClinicId = clinic_id || clinicId;
-    const resolvedDoctorId = doctor_id || doctorId;
-    const resolvedRoomNumber = room_number || roomNumber;
-
-    if (!resolvedClinicId) {
-      res.status(400).json({ success: false, error: 'clinic_id is required' });
-      return;
-    }
-    if (!resolvedDoctorId) {
-      res.status(400).json({ success: false, error: 'doctor_id is required' });
-      return;
-    }
-    if (!resolvedRoomNumber) {
-      res.status(400).json({ success: false, error: 'room_number is required' });
-      return;
-    }
-
-    const data = await queueService.callNextPatient(resolvedClinicId, resolvedDoctorId, resolvedRoomNumber);
+    const data = await queueService.callNextPatient();
     if (!data) {
       res.json({ success: true, data: null, message: 'No waiting patients in the queue' });
       return;
     }
-    res.json({ success: true, data });
-  } catch (error) {
-    next(error);
-  }
-};
-
-export const startConsultation = async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const { queue_entry_id, queueEntryId, doctor_id, doctorId } = req.body;
-    const resolvedQueueEntryId = queue_entry_id || queueEntryId;
-    const resolvedDoctorId = doctor_id || doctorId;
-
-    if (!resolvedQueueEntryId) {
-      res.status(400).json({ success: false, error: 'queue_entry_id is required' });
-      return;
-    }
-    if (!resolvedDoctorId) {
-      res.status(400).json({ success: false, error: 'doctor_id is required' });
-      return;
-    }
-
-    const data = await queueService.startConsultation(resolvedQueueEntryId, resolvedDoctorId);
-    res.json({ success: true, data });
-  } catch (error) {
-    next(error);
-  }
-};
-
-export const completeConsultation = async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const { queue_entry_id, queueEntryId } = req.body;
-    const resolvedQueueEntryId = queue_entry_id || queueEntryId;
-
-    if (!resolvedQueueEntryId) {
-      res.status(400).json({ success: false, error: 'queue_entry_id is required' });
-      return;
-    }
-
-    const data = await queueService.completeConsultation(resolvedQueueEntryId);
     res.json({ success: true, data });
   } catch (error) {
     next(error);
@@ -147,9 +81,7 @@ export const undoCall = async (
   next: NextFunction
 ) => {
   try {
-    const { clinicId } = req.body;
-
-    const result = await queueService.undoLastCall(clinicId);
+    const result = await queueService.undoLastCall();
 
     if (!result) {
       return res.status(404).json({
@@ -173,14 +105,15 @@ export const recallPatient = async (
   next: NextFunction
 ) => {
   try {
-    const { clinicId } = req.body;
+    const { queue_entry_id, queueEntryId, id } = req.body;
+    const resolvedId = queue_entry_id || queueEntryId || id;
 
-    const result = await queueService.recallLastCall(clinicId);
+    const result = await queueService.recallLastCall(resolvedId);
 
     if (!result) {
       return res.status(404).json({
         success: false,
-        message: 'No called patient found'
+        message: 'No skipped patient found'
       });
     }
 
@@ -188,6 +121,25 @@ export const recallPatient = async (
       success: true,
       data: result
     });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const markMissed = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const { queue_entry_id, queueEntryId, id } = req.body;
+    const resolvedId = queue_entry_id || queueEntryId || id;
+    if (!resolvedId) {
+      return res.status(400).json({ success: false, error: 'queue_entry_id is required' });
+    }
+
+    const data = await queueService.markPatientMissed(resolvedId);
+    res.json({ success: true, data });
   } catch (err) {
     next(err);
   }

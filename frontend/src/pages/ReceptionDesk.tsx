@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { useQueue } from '../context/QueueContext';
-import { ComingSoonBadge } from '../components/FutureModules';
 import {
   Users, CheckCircle2, BadgeAlert, Clock, Plus,
   Play, AlertTriangle, Printer,
@@ -10,11 +9,8 @@ import { QRCodeSVG } from 'qrcode.react';
 
 export const ReceptionDesk: React.FC = () => {
   const {
-    selectedClinicId,
-    selectedDoctorId,
-    clinics,
-    doctors,
     activeQueue,
+    missedQueue,
     waitingCount,
     emergencyCount,
     servedCount,
@@ -26,8 +22,6 @@ export const ReceptionDesk: React.FC = () => {
     isLoading,
     error,
     activityLogs,
-    setSelectedClinicId,
-    setSelectedDoctorId,
     addPatient,
     callNext,
     undoLastCall,
@@ -42,6 +36,8 @@ export const ReceptionDesk: React.FC = () => {
   const [showTicketModal, setShowTicketModal] = useState(false);
   const [checkInError, setCheckInError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [undoing, setUndoing] = useState(false);
+  const [recalling, setRecalling] = useState(false);
 
   const trackingUrl = lastCheckedInPatient
     ? `${window.location.origin}/track/${lastCheckedInPatient.token_number}`
@@ -72,22 +68,6 @@ export const ReceptionDesk: React.FC = () => {
     return () => clearInterval(interval);
   }, []);
 
-  // Auto-select clinic branch if not already selected
-  useEffect(() => {
-    if (!selectedClinicId && clinics.length > 0) {
-      setSelectedClinicId(clinics[0].id);
-    }
-  }, [selectedClinicId, clinics, setSelectedClinicId]);
-
-  // Auto-select first doctor of the clinic if not already selected
-  useEffect(() => {
-    if (selectedClinicId && doctors.length > 0) {
-      const activeClinicDoctors = doctors.filter(d => d.clinic_id === selectedClinicId);
-      if (activeClinicDoctors.length > 0 && !selectedDoctorId) {
-        setSelectedDoctorId(activeClinicDoctors[0].id);
-      }
-    }
-  }, [selectedClinicId, doctors, selectedDoctorId, setSelectedDoctorId]);
 
   const handleCheckIn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -108,10 +88,6 @@ export const ReceptionDesk: React.FC = () => {
   };
 
   const handleCallNext = async () => {
-    if (!selectedDoctorId) {
-      alert('Please wait until an active doctor is loaded.');
-      return;
-    }
     try {
       await callNext();
     } catch (err: any) {
@@ -119,7 +95,36 @@ export const ReceptionDesk: React.FC = () => {
     }
   };
 
-  if (isLoading && clinics.length === 0) {
+  const handleUndoLastCall = async () => {
+    if (undoing) return;
+    try {
+      setUndoing(true);
+      await undoLastCall();
+    } catch (err: any) {
+      alert(err.message || 'Failed to undo last call');
+    } finally {
+      setUndoing(false);
+    }
+  };
+
+  const handleRecallMissed = async () => {
+    if (recalling) return;
+    const skipped = missedQueue[0];
+    if (!skipped) {
+      alert('No missed patients to recall');
+      return;
+    }
+    try {
+      setRecalling(true);
+      await recallPatient(skipped.id);
+    } catch (err: any) {
+      alert(err.message || 'Failed to recall patient');
+    } finally {
+      setRecalling(false);
+    }
+  };
+
+  if (isLoading && activeQueue.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[350px] gap-3">
         <div className="w-8 h-8 border-4 border-[#2563EB] border-t-transparent rounded-full animate-spin"></div>
@@ -268,7 +273,7 @@ export const ReceptionDesk: React.FC = () => {
               {/* Call Next Button */}
               <button
                 onClick={handleCallNext}
-                disabled={isLoading || !selectedDoctorId}
+                disabled={isLoading}
                 className="bg-[#2563EB] hover:bg-blue-700 text-white rounded-xl p-4 flex flex-col items-center justify-center text-center gap-2 transition disabled:opacity-40 disabled:cursor-not-allowed shadow-md shadow-blue-900/20"
               >
                 <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center flex-shrink-0">
@@ -282,10 +287,10 @@ export const ReceptionDesk: React.FC = () => {
 
               {/* Undo Last Call Button */}
               <button
-                onClick={() => undoLastCall()}
-                className="bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 rounded-xl p-4 flex flex-col items-center justify-center text-center gap-2 transition relative"
+                onClick={handleUndoLastCall}
+                disabled={isLoading || undoing}
+                className="bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 rounded-xl p-4 flex flex-col items-center justify-center text-center gap-2 transition disabled:opacity-40 disabled:cursor-not-allowed relative"
               >
-                <ComingSoonBadge className="absolute top-1 right-1 scale-75" />
                 <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center text-slate-400 flex-shrink-0">
                   <Undo className="w-4 h-4" />
                 </div>
@@ -297,10 +302,10 @@ export const ReceptionDesk: React.FC = () => {
 
               {/* Recall Missed Button */}
               <button
-                onClick={() => recallPatient('')}
-                className="bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 rounded-xl p-4 flex flex-col items-center justify-center text-center gap-2 transition relative"
+                onClick={handleRecallMissed}
+                disabled={isLoading || recalling || missedQueue.length === 0}
+                className="bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 rounded-xl p-4 flex flex-col items-center justify-center text-center gap-2 transition disabled:opacity-40 disabled:cursor-not-allowed relative"
               >
-                <ComingSoonBadge className="absolute top-1 right-1 scale-75" />
                 <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center text-slate-400 flex-shrink-0">
                   <RotateCcw className="w-4 h-4" />
                 </div>
@@ -320,7 +325,7 @@ export const ReceptionDesk: React.FC = () => {
             <div className="p-3.5 border-b border-[#E2E8F0] flex justify-between items-center bg-slate-50/50">
               <span className="text-[10px] font-bold text-[#64748B] uppercase tracking-wider">LIVE ACTIVE QUEUE</span>
               <span className="text-[9px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-bold">
-                {activeQueue.length} registered
+                {activeQueue.length} active
               </span>
             </div>
 
@@ -336,57 +341,97 @@ export const ReceptionDesk: React.FC = () => {
                   const name = pat?.name || 'Anonymous';
                   const priorityValue = pat?.priority || 'normal';
 
-                  const isCalled = entry.status === 'called';
-                  const isConsulting = entry.status === 'consulting';
+                  const priorityBadgeClass =
+                    priorityValue === 'senior'
+                      ? 'bg-amber-50 text-amber-600 border-amber-100'
+                      : priorityValue === 'emergency'
+                      ? 'bg-red-50 text-red-600 border-red-100'
+                      : 'bg-blue-50 text-blue-600 border-blue-100';
 
-                  // Priority badges styling
-                  let priorityBadgeClass = 'bg-blue-50 text-blue-600 border-blue-100';
-                  if (priorityValue === 'senior') priorityBadgeClass = 'bg-amber-50 text-amber-600 border-amber-100';
-                  if (priorityValue === 'emergency') priorityBadgeClass = 'bg-red-50 text-red-600 border-red-100';
+                  const estimatedMinutes = entry.estimated_wait_time
+                    ? Math.ceil(entry.estimated_wait_time / 60)
+                    : Math.max(0, entry.position - 1) * 10;
 
                   return (
-                    <div key={entry.id} className="bg-slate-50/50 border border-slate-200/40 rounded-lg p-2.5 flex items-center justify-between gap-3 text-xs">
-                      <div className="flex items-center gap-2.5">
+                    <div key={entry.id} className="bg-slate-50/50 border border-slate-200/40 rounded-lg p-3 flex flex-col gap-2 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="w-10 h-8 rounded bg-white border border-slate-300 font-mono font-bold text-slate-800 flex items-center justify-center">
+                            {token}
+                          </span>
+                          <div className="flex flex-col text-left">
+                            <span className="font-extrabold text-slate-800">{name}</span>
+                            <span className="text-[9px] text-slate-500">Position {entry.position}</span>
+                          </div>
+                        </div>
+                        <span className={`px-2 py-0.5 border rounded-full text-[8px] font-extrabold uppercase ${priorityBadgeClass}`}>
+                          {priorityValue}
+                        </span>
+                      </div>
+                      <div className="flex flex-col gap-2">
+                        <div className="flex items-center justify-between gap-2 text-[9px] text-slate-500">
+                          <span>{estimatedMinutes} min est. wait</span>
+                          <span className={`px-2 py-0.5 rounded-md font-extrabold uppercase ${entry.status === 'called' ? 'bg-blue-50 border border-blue-100 text-blue-600' : 'bg-amber-50 border border-amber-100 text-amber-600'}`}>
+                            {entry.status === 'called' ? 'Called' : 'Waiting'}
+                          </span>
+                        </div>
+                        {entry.status === 'called' && (
+                          <button
+                            onClick={() => markMissed(entry.id)}
+                            disabled={isLoading}
+                            className="self-start text-[9px] px-2 py-1 rounded-md border border-rose-100 bg-rose-50 text-rose-600 font-bold hover:bg-rose-100 transition"
+                          >
+                            Mark Missed
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+
+          {/* Missed Patients Panel */}
+          <div className="bg-white border border-[#E2E8F0] rounded-card shadow-soft flex flex-col h-[220px]">
+            <div className="p-3.5 border-b border-[#E2E8F0] flex justify-between items-center bg-slate-50/50">
+              <span className="text-[10px] font-bold text-[#64748B] uppercase tracking-wider">MISSED PATIENTS</span>
+              <span className="text-[9px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-bold">
+                {missedQueue.length} missed
+              </span>
+            </div>
+            <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-2">
+              {missedQueue.length === 0 ? (
+                <div className="flex-1 flex flex-col items-center justify-center text-slate-400 text-xs font-semibold py-10">
+                  No missed patients.
+                </div>
+              ) : (
+                missedQueue.map((entry) => {
+                  const pat = (entry as any).patients;
+                  const token = pat?.token_number || '#';
+                  const name = pat?.name || 'Anonymous';
+                  return (
+                    <div key={entry.id} className="bg-slate-50/50 border border-slate-200/40 rounded-lg p-3 flex items-center justify-between gap-3 text-xs">
+                      <div className="flex items-center gap-2">
                         <span className="w-9 h-7.5 rounded bg-white border border-slate-300 font-mono font-bold text-slate-800 flex items-center justify-center">
                           {token}
                         </span>
                         <div className="flex flex-col text-left">
                           <span className="font-extrabold text-slate-800">{name}</span>
-                          <span className="text-[8px] text-slate-400 font-bold uppercase mt-0.5">Checked in 10m ago</span>
+                          <span className="text-[8px] text-slate-500">Missed call</span>
                         </div>
                       </div>
-
                       <div className="flex items-center gap-2">
-                        <span className={`px-2 py-0.5 border rounded-full text-[8px] font-extrabold uppercase ${priorityBadgeClass}`}>
-                          {priorityValue}
+                        <button
+                          onClick={() => recallPatient(entry.id)}
+                          disabled={isLoading || recalling}
+                          className="text-[8px] px-2 py-1 rounded-md border border-blue-100 bg-blue-50 text-blue-600 font-bold hover:bg-blue-100 transition"
+                        >
+                          Recall
+                        </button>
+                        <span className="px-2 py-0.5 bg-rose-50 border border-rose-100 text-rose-600 font-extrabold rounded-md uppercase text-[8px]">
+                          Missed
                         </span>
-
-                        {isCalled && (
-                          <span className="px-2 py-0.5 bg-blue-50 border border-blue-100 text-blue-600 font-extrabold rounded-md text-[8px] uppercase">
-                            Called
-                          </span>
-                        )}
-
-                        {isConsulting && (
-                          <span className="px-2 py-0.5 bg-green-50 border border-green-100 text-green-600 font-extrabold rounded-md text-[8px] uppercase">
-                            Serving
-                          </span>
-                        )}
-
-                        {entry.status === 'waiting' && (
-                          <span className="px-2 py-0.5 bg-amber-50 border border-amber-100 text-amber-600 font-extrabold rounded-md text-[8px] uppercase">
-                            Waiting
-                          </span>
-                        )}
-
-                        {(isCalled || isConsulting) && (
-                          <button
-                            onClick={() => markMissed(entry.id)}
-                            className="px-2 py-0.5 border border-slate-300 text-slate-500 rounded-md hover:bg-slate-100 text-[9px] font-bold"
-                          >
-                            Missed
-                          </button>
-                        )}
                       </div>
                     </div>
                   );

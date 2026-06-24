@@ -37,11 +37,6 @@ export const socketService = {
     }
   },
 
-  // Join a clinic channel (Temporarily disabled)
-  joinClinic: (clinicId: string): void => {
-    console.log(`[Socket] joinClinic called with clinicId: ${clinicId} (room joining is temporarily disabled)`);
-  },
-
   // Subscribe to queue updates
   subscribeToQueueUpdated: (callback: (payload: any) => void): (() => void) => {
     const activeSocket = socket || socketService.connectSocket();
@@ -54,7 +49,7 @@ export const socketService = {
   },
 
   // Subscribe to token calls (for TV Announcement sound/speech)
-  subscribeToTokenCalled: (callback: (payload: { tokenNumber: string; doctorName: string; roomNumber: string }) => void): (() => void) => {
+  subscribeToTokenCalled: (callback: (payload: { tokenNumber: string }) => void): (() => void) => {
     const activeSocket = socket || socketService.connectSocket();
     console.log('[Socket] Subscribing to token_called');
     activeSocket.on('token_called', callback);

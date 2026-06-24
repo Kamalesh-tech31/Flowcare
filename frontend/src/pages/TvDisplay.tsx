@@ -9,7 +9,7 @@ interface TvDisplayProps {
 }
 
 export const TvDisplay: React.FC<TvDisplayProps> = ({ setActiveTab }) => {
-  const { activeQueue, clinics, selectedClinicId, setSelectedClinicId } = useQueue();
+  const { activeQueue, currentQueue } = useQueue();
 
   const [isMuted, setIsMuted] = useState(() => 
     localStorage.getItem('flowcare_tv_muted') === 'true'
@@ -20,13 +20,6 @@ export const TvDisplay: React.FC<TvDisplayProps> = ({ setActiveTab }) => {
   // Root container ref for fullscreen toggle
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Auto-bind to the first available clinic if none is selected
-  useEffect(() => {
-    if (!selectedClinicId && clinics.length > 0) {
-      setSelectedClinicId(clinics[0].id);
-    }
-  }, [selectedClinicId, clinics, setSelectedClinicId]);
-
   // Ensure voices are loaded/cached in browser
   useEffect(() => {
     if (typeof window !== 'undefined' && window.speechSynthesis) {
@@ -34,8 +27,8 @@ export const TvDisplay: React.FC<TvDisplayProps> = ({ setActiveTab }) => {
     }
   }, []);
 
-  // Extract now serving details
-  const activeCall = activeQueue.find(q => q.status === 'called') || activeQueue.find(q => q.status === 'consulting');
+  // Extract now serving details from the full queue
+  const activeCall = currentQueue.find((q: any) => q.status === 'called');
   
   // Special Mock details for Screenshot 630 visual matching
   const hasLiveServing = !!activeCall;
@@ -43,21 +36,21 @@ export const TvDisplay: React.FC<TvDisplayProps> = ({ setActiveTab }) => {
   const nowServingName = hasLiveServing ? activeCall?.patients?.name : 'Amanda Ross';
 
   // Get next 3 waiting patients sorted by position
-  const upNextList = hasLiveServing
-    ? activeQueue
-        .filter(q => q.status === 'waiting')
-        .sort((a, b) => a.position - b.position)
-        .slice(0, 3)
-        .map(q => ({
-          token: `#${q.patients?.token_number}`,
-          name: q.patients?.name || 'Anonymous',
-          priority: q.patients?.priority || 'normal'
-        }))
-    : [
-        { token: '#109', name: 'Elena Petrova', priority: 'emergency' },
-        { token: '#107', name: 'Maria Garcia', priority: 'senior' },
-        { token: '#106', name: 'David Miller', priority: 'normal' }
-      ];
+  const upNextList = activeQueue
+    .filter(q => q.status === 'waiting')
+    .sort((a, b) => a.position - b.position)
+    .slice(0, 3)
+    .map(q => ({
+      token: `#${q.patients?.token_number}`,
+      name: q.patients?.name || 'Anonymous',
+      priority: q.patients?.priority || 'normal'
+    }));
+
+  const fallbackUpNextList = [
+    { token: '#109', name: 'Elena Petrova', priority: 'emergency' },
+    { token: '#107', name: 'Maria Garcia', priority: 'senior' },
+    { token: '#106', name: 'David Miller', priority: 'normal' }
+  ];
 
   // Helper to obtain preferred female voice
   const getFemaleVoice = () => {
@@ -112,15 +105,13 @@ export const TvDisplay: React.FC<TvDisplayProps> = ({ setActiveTab }) => {
 
   // Socket call trigger listener
   useEffect(() => {
-    if (!selectedClinicId) return;
-
     const unsubscribeCall = socketService.subscribeToTokenCalled((payload) => {
       console.log('[TV Monitor] Socket event call next:', payload);
       announceToken(`#${payload.tokenNumber}`);
     });
 
     return () => unsubscribeCall();
-  }, [selectedClinicId, isMuted]);
+  }, [isMuted]);
 
   // Dynamic state trigger on queue change
   useEffect(() => {
@@ -219,14 +210,7 @@ export const TvDisplay: React.FC<TvDisplayProps> = ({ setActiveTab }) => {
         </div>
       </div>
 
-      {!selectedClinicId ? (
-        <div className="flex-1 flex flex-col items-center justify-center text-center gap-4">
-          <Tv className="w-16 h-16 text-slate-700 animate-pulse" />
-          <h2 className="text-xl font-bold text-slate-400">Connecting to Queue Display...</h2>
-          <p className="text-xs text-slate-500 max-w-sm">Please wait while the system connects to the active queue server.</p>
-        </div>
-      ) : (
-        /* 2. Dual Panel Layout */
+      {/* 2. Dual Panel Layout */}
         <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch my-4">
           
           {/* Left panel: giant NOW SERVING block */}
@@ -268,7 +252,7 @@ export const TvDisplay: React.FC<TvDisplayProps> = ({ setActiveTab }) => {
 
               {/* Stack next patients */}
               <div className="flex flex-col gap-3.5">
-                {upNextList.map((entry, idx) => {
+                {(upNextList.length > 0 ? upNextList : fallbackUpNextList).map((entry, idx) => {
                   const priority = entry.priority || 'normal';
 
                   // Dynamic indicator dot styling
@@ -317,7 +301,6 @@ export const TvDisplay: React.FC<TvDisplayProps> = ({ setActiveTab }) => {
           </div>
 
         </div>
-      )}
 
       {/* Footer Branding */}
       <footer className="flex flex-col sm:flex-row justify-between items-center text-[9px] font-bold text-slate-500 uppercase tracking-widest pt-4 border-t border-white/5 gap-2">

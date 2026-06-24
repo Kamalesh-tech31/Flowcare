@@ -56,7 +56,7 @@ export const Home: React.FC<HomeProps> = ({ setActiveTab }) => {
               <div className="w-5 h-5 rounded-full bg-green-50 flex items-center justify-center text-green-600">
                 <ShieldCheck className="w-3.5 h-3.5" />
               </div>
-              <span>HIPAA Compliant Clinician Database</span>
+              <span>HIPAA Compliant Patient Queue</span>
             </div>
             <div className="flex items-center gap-2">
               <div className="w-5 h-5 rounded-full bg-green-50 flex items-center justify-center text-green-600">
@@ -123,7 +123,7 @@ export const Home: React.FC<HomeProps> = ({ setActiveTab }) => {
                     <span>Stay Nearby</span>
                   </div>
                   <p className="text-[10px] font-medium leading-relaxed">
-                    Please remain inside the main clinic.
+                    Stay nearby so you are ready when called.
                   </p>
                 </div>
               </div>
@@ -156,7 +156,7 @@ export const Home: React.FC<HomeProps> = ({ setActiveTab }) => {
             HIGH-PERFORMANCE WORKFLOW
           </span>
           <h2 className="text-3xl lg:text-4xl font-extrabold text-[#0F172A] tracking-tight">
-            Engineered for modern clinic throughput
+            Engineered for modern patient throughput
           </h2>
           <p className="text-[#64748B] text-sm lg:text-base font-semibold leading-relaxed">
             Empower receptionists and keep patients relaxed with continuous real-time status telemetry.
@@ -167,7 +167,7 @@ export const Home: React.FC<HomeProps> = ({ setActiveTab }) => {
           {[
             { 
               title: 'Live Queue Updates', 
-              desc: 'Instant updates broadcast to both hospital monitors and patient mobile phones as soon as receptionist calls any token.',
+              desc: 'Instant updates broadcast to both monitors and patient mobile phones as soon as receptionist calls any token.',
               badge: 'ZERO LATENCY', 
               icon: RefreshCw, 
               color: 'bg-blue-50 text-blue-600 border-blue-100' 
@@ -181,14 +181,14 @@ export const Home: React.FC<HomeProps> = ({ setActiveTab }) => {
             },
             { 
               title: 'Smart Wait Estimates', 
-              desc: 'Our dynamic algorithms calculate doctor consult velocities to deliver highly accurate expected turn predictions.', 
+              desc: 'Our dynamic algorithms calculate consult velocities to deliver highly accurate expected turn predictions.', 
               badge: '98% ACCURATE', 
               icon: MapPin, 
               color: 'bg-amber-50 text-amber-600 border-amber-100' 
             },
             { 
               title: 'Priority Patient Handling', 
-              desc: 'Seamless rule-based priority routing for Emergency cases and Senior Citizens to satisfy compliance metrics in high-stress medical environments.', 
+              desc: 'Seamless rule-based priority routing for Emergency cases and senior patients in busy healthcare environments.', 
               badge: 'OPTIMIZED FLOW', 
               icon: ShieldAlert, 
               color: 'bg-red-50 text-red-600 border-red-100' 
@@ -230,7 +230,7 @@ export const Home: React.FC<HomeProps> = ({ setActiveTab }) => {
           {[
             { metric: '22 min', label: 'Average Wait Time Saved', desc: 'Average improvement compared to old pager/ticket systems.', icon: Award, color: 'bg-green-50 text-green-600 border-green-100' },
             { metric: '99.4%', label: 'Patient Relief Rating', desc: 'Polled feedback regarding patient dashboard transparency.', icon: Star, color: 'bg-amber-50 text-amber-600 border-amber-100' },
-            { metric: '2.8x', label: 'Throughput Efficiency', desc: 'Increase in patient intake rate using dynamic room assignments.', icon: BarChart3, color: 'bg-blue-50 text-blue-600 border-blue-100' },
+            { metric: '2.8x', label: 'Throughput Efficiency', desc: 'Increase in patient intake rate using smarter queue orchestration.', icon: BarChart3, color: 'bg-blue-50 text-blue-600 border-blue-100' },
             { metric: '< 1 min', label: 'Recall Call Speed', desc: 'Immediate sync latency when patient returns after brief break.', icon: Clock, color: 'bg-pink-50 text-pink-600 border-pink-100' }
           ].map((card, i) => {
             const Icon = card.icon;

@@ -10,8 +10,7 @@ router.post('/add', queueController.add);
 router.post('/call-next', queueController.callNext);
 router.post('/undo-call', queueController.undoCall);
 router.post('/recall', queueController.recallPatient);
-router.post('/start-consultation', queueController.startConsultation);
-router.post('/complete-consultation', queueController.completeConsultation);
+router.post('/mark-missed', queueController.markMissed);
 router.get('/current', queueController.getCurrent);
 router.get('/track/:token', queueController.getTracking);
 
